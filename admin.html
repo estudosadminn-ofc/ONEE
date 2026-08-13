@@ -1,0 +1,4711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>ONEE MAX ULTIMATE - Olimpíada de Eficiência Energética</title>
+
+    <!-- FontAwesome -->
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap"
+          rel="stylesheet">
+
+    <!-- Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js">
+/* ==========================================================
+   SISTEMA DE FEEDBACK / ANIMAÇÕES PREMIUM
+   Apenas visual e interação — banco de questões intacto.
+========================================================== */
+
+let quickTipTimer = null;
+
+function pulseScore(){
+    const scoreEl = document.getElementById("txt-score");
+    const chip = scoreEl ? scoreEl.parentElement : null;
+    if(!chip) return;
+    chip.classList.remove("score-pop");
+    void chip.offsetWidth;
+    chip.classList.add("score-pop");
+    setTimeout(() => chip.classList.remove("score-pop"), 500);
+}
+
+function showToast(message){
+    const toast = document.getElementById("toast");
+    if(!toast) return;
+    toast.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => toast.classList.remove("show"), 1300);
+}
+
+function showQuickTip(message){
+    const tip = document.getElementById("quick-tip");
+    const text = document.getElementById("quick-tip-text");
+    if(!tip || !text) return;
+
+    text.textContent = message;
+    tip.classList.remove("active");
+    void tip.offsetWidth;
+    tip.classList.add("active");
+
+    clearTimeout(quickTipTimer);
+    quickTipTimer = setTimeout(() => {
+        tip.classList.remove("active");
+    }, 1450);
+}
+
+function burstFX(x,y,count=18){
+    const layer = document.getElementById("fx-layer");
+    if(!layer) return;
+
+    for(let i=0;i<count;i++){
+        const p = document.createElement("span");
+        p.className = "fx-particle";
+        p.style.left = `${x}px`;
+        p.style.top = `${y}px`;
+        p.style.color =
+            i % 3 === 0 ? "#00ff66" :
+            i % 3 === 1 ? "#00f0ff" : "#ffcc00";
+        p.style.background = "currentColor";
+
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 45 + Math.random() * 120;
+        p.style.setProperty("--dx", `${Math.cos(angle)*distance}px`);
+        p.style.setProperty("--dy", `${Math.sin(angle)*distance}px`);
+
+        layer.appendChild(p);
+        setTimeout(() => p.remove(), 850);
+    }
+}
+
+function animateQuestionEntrance(){
+    const title = document.getElementById("lbl-question");
+    const icon = document.getElementById("lbl-icon");
+    const buttons = document.querySelectorAll(".opt-btn");
+
+    [title, icon].forEach(el => {
+        if(!el) return;
+        el.classList.remove("screen-enter","mission-pop");
+        void el.offsetWidth;
+    });
+
+    if(title) title.classList.add("screen-enter");
+    if(icon) icon.classList.add("mission-pop");
+
+    buttons.forEach((btn,index) => {
+        btn.classList.remove("answer-in");
+        btn.style.animationDelay = `${index * 70}ms`;
+        void btn.offsetWidth;
+        btn.classList.add("answer-in");
+    });
+}
+
+function updateMissionProgress(){
+    const total = database.length || 1;
+    const current = Math.min(currentIndex + 1, total);
+    const percent = Math.round((current / total) * 100);
+
+    const fill = document.getElementById("progress-fill");
+    const label = document.getElementById("progress-label");
+    const pct = document.getElementById("progress-percent");
+    const mission = document.getElementById("lbl-mission-num");
+
+    if(fill) fill.style.width = `${percent}%`;
+    if(pct) pct.textContent = `${percent}%`;
+    if(label) label.textContent = `MISSÃO ${current} DE ${total}`;
+    if(mission) mission.textContent = `MISSÃO ${current} / ${total}`;
+}
+
+function updatePremiumTimer(){
+    const totalTime = 20;
+    const ratio = Math.max(0, Math.min(1, timer / totalTime));
+    const badge = document.getElementById("txt-timer");
+    if(badge) badge.style.setProperty("--timer-progress", ratio);
+
+    if(timer <= 5){
+        showQuickTip("🚨 O tempo está acabando!");
+    }
+}
+
+AudioFX.playPower = function(){
+    this.init();
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(440, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(
+        990,
+        this.ctx.currentTime + .18
+    );
+
+    gain.gain.setValueAtTime(.16, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+        .01,
+        this.ctx.currentTime + .24
+    );
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + .24);
+};
+
+AudioFX.playClick = function(){
+    this.init();
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, this.ctx.currentTime);
+    gain.gain.setValueAtTime(.045, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+        .001,
+        this.ctx.currentTime + .07
+    );
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + .07);
+};
+
+document.addEventListener("click", event => {
+    const target = event.target.closest("button");
+    if(!target || target.disabled) return;
+
+    try { AudioFX.playClick(); } catch(e) {}
+
+    if(target.classList.contains("power-btn")){
+        target.classList.remove("power-used");
+        void target.offsetWidth;
+        target.classList.add("power-used");
+    }
+});
+
+const originalStartQuiz = window.startQuiz;
+if(typeof originalStartQuiz === "function"){
+    window.startQuiz = function(){
+        originalStartQuiz();
+        setTimeout(() => {
+            const game = document.getElementById("screen-game");
+            if(game) game.classList.add("screen-enter");
+            updateMissionProgress();
+            showQuickTip("⚡ A missão começou! Responda antes do tempo acabar.");
+        }, 80);
+    };
+}
+
+const originalLoadMission = window.loadMission;
+if(typeof originalLoadMission === "function"){
+    window.loadMission = function(){
+        originalLoadMission();
+        setTimeout(() => {
+            updateMissionProgress();
+            animateQuestionEntrance();
+
+            const tips = [
+                "Leia tudo antes de tocar na resposta.",
+                "⚡ Cada segundo pode fazer diferença.",
+                "Observe a situação e pense na atitude mais eficiente.",
+                "🏆 Mantenha o combo para pontuar mais.",
+                "💡 Guarde seus poderes para o momento certo."
+            ];
+
+            showQuickTip(
+                tips[Math.floor(Math.random() * tips.length)]
+            );
+        }, 35);
+    };
+}
+
+const originalAnswer = window.answerQuestion;
+if(typeof originalAnswer === "function"){
+    window.answerQuestion = function(index){
+        originalAnswer(index);
+
+        setTimeout(() => {
+            pulseScore();
+            burstFX(
+                window.innerWidth / 2,
+                Math.min(window.innerHeight * .62, 650),
+                16
+            );
+        }, 70);
+    };
+}
+
+const originalUpdateTimerDisplay = window.updateTimerDisplay;
+if(typeof originalUpdateTimerDisplay === "function"){
+    window.updateTimerDisplay = function(){
+        originalUpdateTimerDisplay();
+        updatePremiumTimer();
+    };
+}
+
+const originalUseShield = window.usePowerShield;
+if(typeof originalUseShield === "function"){
+    window.usePowerShield = function(){
+        originalUseShield();
+        const app = document.getElementById("app-window");
+        if(app){
+            app.classList.add("shield-mode");
+            setTimeout(() => app.classList.remove("shield-mode"), 1800);
+        }
+        burstFX(window.innerWidth/2, window.innerHeight/2, 28);
+        showToast("🛡️ ESCUDO ATIVADO!");
+    };
+}
+
+const originalUse5050 = window.usePower5050;
+if(typeof originalUse5050 === "function"){
+    window.usePower5050 = function(){
+        originalUse5050();
+        burstFX(window.innerWidth/2, window.innerHeight*.56, 14);
+        showToast("⚡ Duas alternativas foram eliminadas!");
+    };
+}
+
+const originalUseTime = window.usePowerTime;
+if(typeof originalUseTime === "function"){
+    window.usePowerTime = function(){
+        originalUseTime();
+        pulseScore();
+        burstFX(window.innerWidth/2, window.innerHeight*.15, 20);
+        showToast("⏱️ +10 segundos adicionados!");
+    };
+}
+
+const originalShowResults = window.showResults;
+if(typeof originalShowResults === "function"){
+    window.showResults = async function(){
+        await originalShowResults();
+
+        const result = document.getElementById("screen-result");
+        if(result) result.classList.add("screen-enter");
+
+        setTimeout(() => {
+            burstFX(window.innerWidth/2, window.innerHeight*.35, 42);
+        }, 250);
+    };
+}
+
+/* Atualização visual contínua do timer. */
+setInterval(() => {
+    if(typeof timer === "number"){
+        updatePremiumTimer();
+    }
+}, 250);
+
+
+/* FIX DICA: nunca permanece aberta além de 3 segundos. */
+let __hintAutoCloseTimer = null;
+
+function closeFastHint(){
+    const box = document.getElementById("hint-message");
+    if(box) box.classList.remove("show");
+    if(__hintAutoCloseTimer){
+        clearTimeout(__hintAutoCloseTimer);
+        __hintAutoCloseTimer = null;
+    }
+}
+
+/* Reforça o fechamento em qualquer mudança de missão/tela. */
+document.addEventListener("click", function(e){
+    if(e.target.closest(".opt-btn") || e.target.closest(".btn-main")){
+        closeFastHint();
+    }
+});
+
+
+/* Feedback visual extra — não lê nem modifica o database. */
+function visualAnswerFX(isCorrect){
+    const buttons = document.querySelectorAll(".opt-btn");
+    buttons.forEach(b => {
+        b.classList.remove("correct","wrong");
+    });
+
+    const chosen = document.activeElement;
+    if(chosen && chosen.classList.contains("opt-btn")){
+        chosen.classList.add(isCorrect ? "correct" : "wrong");
+    }
+
+    burstFX(
+        window.innerWidth / 2,
+        Math.min(window.innerHeight * .58, 650),
+        isCorrect ? 30 : 12
+    );
+
+    showToast(isCorrect ? "✓ RESPOSTA CONFIRMADA!" : "✕ ATENÇÃO! TENTE A PRÓXIMA!");
+}
+
+document.addEventListener("keydown", e => {
+    if(e.key === "Escape") closeFastHint();
+});
+
+
+/* Segurança extra: nenhuma mudança de tela pode deixar a dica aberta. */
+window.closeOneeHint = function(){
+    const box = document.getElementById("hint-message");
+    if (window.__ONEE_HINT_TIMER) {
+        clearTimeout(window.__ONEE_HINT_TIMER);
+        window.__ONEE_HINT_TIMER = null;
+    }
+    if (box) {
+        box.classList.remove("show");
+        box.style.display = "none";
+    }
+};
+
+document.addEventListener("click", function(e){
+    if (
+        e.target.closest(".opt-btn") ||
+        e.target.closest("#btn-audio") ||
+        e.target.closest(".btn-main")
+    ) {
+        window.closeOneeHint();
+    }
+});
+
+</script>
+
+    <style>
+
+        :root {
+            --neon-blue: #00f0ff;
+            --neon-green: #00ff66;
+            --neon-red: #ff0055;
+            --neon-yellow: #ffcc00;
+            --neon-purple: #9d00ff;
+            --bg-main: #030611;
+            --card-bg: rgba(8, 14, 30, 0.94);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Rajdhani', sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background:
+                radial-gradient(circle at 20% 20%, rgba(0,240,255,.08), transparent 25%),
+                radial-gradient(circle at 80% 80%, rgba(157,0,255,.08), transparent 25%),
+                var(--bg-main);
+
+            min-height: 100vh;
+            color: #fff;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            padding: 15px;
+            overflow-x: hidden;
+
+            position: relative;
+        }
+
+        #bg-canvas {
+            position: fixed;
+            inset: 0;
+
+            width: 100%;
+            height: 100%;
+
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .app-window {
+            width: 100%;
+            max-width: 500px;
+
+            background: var(--card-bg);
+
+            border: 2px solid var(--neon-blue);
+            border-radius: 28px;
+
+            box-shadow:
+                0 0 35px rgba(0,240,255,.35),
+                inset 0 0 20px rgba(0,240,255,.08);
+
+            overflow: hidden;
+
+            position: relative;
+            z-index: 1;
+
+            backdrop-filter: blur(20px);
+        }
+
+        /* =========================
+           TOP BAR
+        ========================= */
+
+        .top-bar {
+            background: rgba(0,0,0,.75);
+
+            padding: 12px 15px;
+
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+
+            gap: 8px;
+
+            border-bottom: 1px solid rgba(255,255,255,.1);
+        }
+
+        .brand-badge {
+            background: linear-gradient(90deg,#ff0055,#9d00ff);
+
+            padding: 4px 12px;
+
+            border-radius: 20px;
+
+            font-family: 'Orbitron',sans-serif;
+            font-size: .8rem;
+            font-weight: 900;
+
+            box-shadow: 0 0 10px rgba(255,0,85,.5);
+
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .audio-toggle {
+            background: rgba(255,255,255,.1);
+
+            border: 1px solid var(--neon-blue);
+
+            color: var(--neon-blue);
+
+            width: 32px;
+            height: 32px;
+
+            border-radius: 50%;
+
+            cursor: pointer;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .stat-chip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+
+            font-family: 'Orbitron',sans-serif;
+            font-size: .85rem;
+            font-weight: 700;
+
+            color: var(--neon-yellow);
+        }
+
+        .timer-badge {
+            background: rgba(255,0,85,.2);
+
+            border: 1px solid var(--neon-red);
+
+            color: #fff;
+
+            padding: 4px 12px;
+
+            border-radius: 14px;
+
+            font-family: 'Orbitron',sans-serif;
+            font-size: .9rem;
+            font-weight: 800;
+
+            box-shadow: 0 0 10px rgba(255,0,85,.4);
+
+            animation: pulseSlow 1.5s infinite alternate;
+        }
+
+        .timer-badge.warning {
+            background: var(--neon-red);
+
+            animation: pulseFast .3s infinite alternate;
+
+            box-shadow: 0 0 25px var(--neon-red);
+        }
+
+        /* =========================
+           POWERUPS
+        ========================= */
+
+        .powerups-bar {
+            display: flex;
+            justify-content: space-between;
+
+            gap: 6px;
+
+            padding: 10px 15px;
+
+            background: rgba(0,0,0,.4);
+        }
+
+        .power-btn {
+            flex: 1;
+
+            background: rgba(255,255,255,.05);
+
+            border: 1px solid rgba(255,255,255,.15);
+
+            border-radius: 10px;
+
+            padding: 6px 2px;
+
+            color: #aaa;
+
+            font-size: .7rem;
+            font-weight: 700;
+
+            cursor: pointer;
+
+            transition: .2s;
+
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+
+            gap: 2px;
+        }
+
+        .power-btn i {
+            font-size: .9rem;
+            color: var(--neon-blue);
+        }
+
+        .power-btn:hover:not(:disabled) {
+            border-color: var(--neon-blue);
+
+            color: #fff;
+
+            box-shadow: 0 0 8px rgba(0,240,255,.4);
+        }
+
+        .power-btn:disabled {
+            opacity: .3;
+            cursor: not-allowed;
+        }
+
+        /* =========================
+           MISSION
+        ========================= */
+
+        .mission-banner {
+            background:
+                linear-gradient(
+                    180deg,
+                    rgba(255,0,85,.2) 0%,
+                    rgba(5,8,17,.9) 100%
+                );
+
+            padding: 18px 15px;
+
+            text-align: center;
+
+            position: relative;
+
+            border-bottom: 1px solid rgba(255,255,255,.05);
+        }
+
+        .combo-badge {
+            position: absolute;
+
+            top: 10px;
+            right: 15px;
+
+            background: var(--neon-yellow);
+
+            color: #000;
+
+            font-family: 'Orbitron',sans-serif;
+            font-weight: 900;
+            font-size: .75rem;
+
+            padding: 2px 8px;
+
+            border-radius: 10px;
+
+            box-shadow: 0 0 10px var(--neon-yellow);
+        }
+
+        .mission-header-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+
+            margin-bottom: 8px;
+        }
+
+        .mission-number {
+            background: rgba(0,240,255,.15);
+
+            border: 1px solid var(--neon-blue);
+
+            color: var(--neon-blue);
+
+            padding: 3px 10px;
+
+            border-radius: 12px;
+
+            font-family: 'Orbitron',sans-serif;
+
+            font-size: .75rem;
+            font-weight: 800;
+        }
+
+        .category-tag {
+            background: var(--neon-purple);
+
+            color: #fff;
+
+            padding: 3px 10px;
+
+            border-radius: 12px;
+
+            font-size: .7rem;
+            font-weight: 800;
+
+            text-transform: uppercase;
+
+            box-shadow: 0 0 8px var(--neon-purple);
+        }
+
+        .illustration-box {
+            font-size: 4rem;
+
+            margin: 8px 0;
+
+            filter: drop-shadow(
+                0 0 15px rgba(255,0,85,.6)
+            );
+
+            animation: floatAnim 3s ease-in-out infinite;
+        }
+
+        /* =========================
+           QUESTION
+        ========================= */
+
+        .content-area {
+            padding: 20px 15px;
+        }
+
+        .question-title {
+            font-size: 1.1rem;
+
+            font-weight: 700;
+
+            line-height: 1.4;
+
+            color: #fff;
+
+            margin-bottom: 15px;
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+
+            gap: 10px;
+        }
+
+        .opt-btn {
+            background: rgba(255,255,255,.04);
+
+            border: 1.5px solid rgba(255,255,255,.1);
+
+            border-radius: 14px;
+
+            padding: 12px 15px;
+
+            color: #e0e0e0;
+
+            font-size: .95rem;
+            font-weight: 600;
+
+            text-align: left;
+
+            cursor: pointer;
+
+            transition: all .2s ease;
+
+            display: flex;
+            align-items: center;
+
+            gap: 12px;
+        }
+
+        .opt-letter {
+            width: 28px;
+            height: 28px;
+
+            border-radius: 50%;
+
+            background: rgba(0,240,255,.1);
+
+            border: 1px solid var(--neon-blue);
+
+            color: var(--neon-blue);
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            font-family: 'Orbitron',sans-serif;
+
+            font-size: .8rem;
+            font-weight: 800;
+
+            flex-shrink: 0;
+        }
+
+        .opt-btn:hover:not(:disabled) {
+            background: rgba(0,240,255,.1);
+
+            border-color: var(--neon-blue);
+
+            transform: translateX(4px);
+
+            box-shadow: 0 0 12px rgba(0,240,255,.2);
+        }
+
+        .opt-btn.correct {
+            background: rgba(0,255,102,.2) !important;
+
+            border-color: var(--neon-green) !important;
+
+            color: #fff;
+
+            box-shadow: 0 0 15px rgba(0,255,102,.4);
+        }
+
+        .opt-btn.correct .opt-letter {
+            background: var(--neon-green);
+
+            color: #000;
+
+            border-color: var(--neon-green);
+        }
+
+        .opt-btn.wrong {
+            background: rgba(255,0,85,.2) !important;
+
+            border-color: var(--neon-red) !important;
+
+            color: #fff;
+
+            box-shadow: 0 0 15px rgba(255,0,85,.4);
+        }
+
+        .opt-btn.wrong .opt-letter {
+            background: var(--neon-red);
+
+            color: #fff;
+
+            border-color: var(--neon-red);
+        }
+
+        /* =========================
+           START
+        ========================= */
+
+        .start-container {
+            padding: 25px 20px;
+
+            text-align: center;
+        }
+
+        .avatar-grid {
+            display: flex;
+            justify-content: space-between;
+
+            margin: 15px 0 20px;
+
+            gap: 8px;
+        }
+
+        .avatar-card {
+            flex: 1;
+
+            background: rgba(255,255,255,.05);
+
+            border: 1px solid rgba(255,255,255,.15);
+
+            border-radius: 12px;
+
+            padding: 10px 4px;
+
+            cursor: pointer;
+
+            transition: .2s;
+        }
+
+        .avatar-card.selected {
+            border-color: var(--neon-blue);
+
+            background: rgba(0,240,255,.2);
+
+            box-shadow: 0 0 12px var(--neon-blue);
+        }
+
+        .avatar-card .icon {
+            font-size: 1.8rem;
+        }
+
+        .avatar-card .name {
+            font-size: .75rem;
+
+            font-weight: 700;
+
+            margin-top: 4px;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+
+            text-align: left;
+        }
+
+        .input-group label {
+            display: block;
+
+            font-size: .8rem;
+
+            color: var(--neon-blue);
+
+            font-weight: 700;
+
+            margin-bottom: 5px;
+        }
+
+        .input-group input,
+        .input-group select {
+            width: 100%;
+
+            padding: 12px;
+
+            background: rgba(0,0,0,.5);
+
+            border: 1px solid rgba(0,240,255,.3);
+
+            border-radius: 12px;
+
+            color: #fff;
+
+            font-size: .95rem;
+
+            outline: none;
+        }
+
+        .input-group select option {
+            background: #080e1e;
+            color: #fff;
+        }
+
+        .input-group input:focus,
+        .input-group select:focus {
+            border-color: var(--neon-blue);
+
+            box-shadow:
+                0 0 10px rgba(0,240,255,.25);
+        }
+
+        .btn-main {
+            width: 100%;
+
+            padding: 16px;
+
+            background:
+                linear-gradient(
+                    90deg,
+                    #00f0ff,
+                    #9d00ff
+                );
+
+            border: none;
+
+            border-radius: 14px;
+
+            color: #fff;
+
+            font-family: 'Orbitron',sans-serif;
+
+            font-size: 1.1rem;
+            font-weight: 900;
+
+            cursor: pointer;
+
+            box-shadow:
+                0 0 20px rgba(0,240,255,.4);
+
+            transition: .2s;
+        }
+
+        .btn-main:hover {
+            transform: scale(1.02);
+
+            box-shadow:
+                0 0 30px rgba(0,240,255,.7);
+        }
+
+        /* =========================
+           RESULTADO
+        ========================= */
+
+        .result-grid {
+            display: grid;
+
+            grid-template-columns:
+                repeat(3,1fr);
+
+            gap: 8px;
+
+            margin: 15px 0;
+        }
+
+        .result-card {
+            padding: 10px 5px;
+
+            border-radius: 12px;
+
+            background: rgba(255,255,255,.04);
+        }
+
+        .result-label {
+            font-size: .65rem;
+
+            color: #aaa;
+
+            font-weight: 700;
+        }
+
+        .result-value {
+            font-family: 'Orbitron',sans-serif;
+
+            font-size: 1.35rem;
+
+            display: block;
+
+            margin-top: 3px;
+        }
+
+        .leaderboard-box {
+            background: rgba(0,0,0,.4);
+
+            border: 1px solid rgba(255,255,255,.1);
+
+            border-radius: 14px;
+
+            padding: 12px;
+
+            margin: 15px 0;
+
+            text-align: left;
+        }
+
+        .leaderboard-item {
+            display: flex;
+
+            justify-content: space-between;
+
+            gap: 8px;
+
+            font-size: .85rem;
+
+            padding: 6px 0;
+
+            border-bottom: 1px solid rgba(255,255,255,.05);
+        }
+
+        .review-box {
+            max-height: 220px;
+
+            overflow-y: auto;
+
+            text-align: left;
+
+            margin: 15px 0;
+
+            padding: 10px;
+
+            background: rgba(0,0,0,.5);
+
+            border-radius: 12px;
+
+            border: 1px solid rgba(255,255,255,.1);
+        }
+
+        .review-item {
+            font-size: .8rem;
+
+            padding: 8px 0;
+
+            border-bottom: 1px solid rgba(255,255,255,.1);
+        }
+
+        .save-status {
+            margin: 12px 0;
+
+            padding: 9px;
+
+            border-radius: 10px;
+
+            font-size: .78rem;
+
+            font-weight: 700;
+
+            background: rgba(0,255,102,.08);
+
+            border: 1px solid rgba(0,255,102,.3);
+
+            color: var(--neon-green);
+        }
+
+        /* =========================
+           ANIMAÇÕES
+        ========================= */
+
+        @keyframes pulseSlow {
+            0% {
+                opacity: .8;
+            }
+
+            100% {
+                opacity: 1;
+                transform: scale(1.03);
+            }
+        }
+
+        @keyframes pulseFast {
+            0% {
+                transform: scale(1);
+            }
+
+            100% {
+                transform: scale(1.08);
+            }
+        }
+
+        @keyframes floatAnim {
+            0%,100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-8px);
+            }
+        }
+
+        @keyframes shake {
+            0%,100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-8px);
+            }
+
+            75% {
+                transform: translateX(8px);
+            }
+        }
+
+        .shake {
+            animation: shake .4s ease-in-out;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media(max-width:420px) {
+
+            .brand-badge {
+                font-size: .65rem;
+                padding: 4px 7px;
+            }
+
+            .stat-chip {
+                font-size: .7rem;
+            }
+
+            .timer-badge {
+                font-size: .7rem;
+                padding: 4px 7px;
+            }
+
+            .power-btn {
+                font-size: .6rem;
+            }
+
+            .illustration-box {
+                font-size: 3.3rem;
+            }
+
+            .question-title {
+                font-size: 1rem;
+            }
+
+            .opt-btn {
+                font-size: .88rem;
+            }
+        }
+
+    
+/* ==========================================================
+   UPGRADE VISUAL — ONEE MAX ULTIMATE
+   Camada visual/efeitos: não altera o banco de questões.
+========================================================== */
+
+:root{
+    --glass:rgba(8,14,30,.72);
+    --white-soft:rgba(255,255,255,.72);
+    --cyan-glow:0 0 24px rgba(0,240,255,.45);
+    --green-glow:0 0 28px rgba(0,255,102,.48);
+    --red-glow:0 0 28px rgba(255,0,85,.48);
+}
+
+body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    z-index:0;
+    background:
+        linear-gradient(rgba(0,240,255,.025) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(0,240,255,.025) 1px,transparent 1px);
+    background-size:42px 42px;
+    mask-image:linear-gradient(to bottom,transparent,#000 18%,#000 82%,transparent);
+    animation:gridDrift 16s linear infinite;
+}
+
+.app-window{
+    transform-origin:center;
+    animation:appEnter .8s cubic-bezier(.2,.8,.2,1);
+    isolation:isolate;
+}
+
+.app-window::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    pointer-events:none;
+    z-index:20;
+    background:linear-gradient(115deg,transparent 0%,rgba(255,255,255,.09) 46%,transparent 52%);
+    transform:translateX(-120%);
+    animation:glassSweep 7s ease-in-out infinite;
+}
+
+.top-bar{
+    position:relative;
+    z-index:4;
+    box-shadow:0 8px 25px rgba(0,0,0,.22);
+}
+
+.brand-badge{
+    position:relative;
+    overflow:hidden;
+}
+
+.brand-badge::after{
+    content:"";
+    position:absolute;
+    top:-50%;
+    left:-80%;
+    width:45%;
+    height:200%;
+    background:rgba(255,255,255,.45);
+    transform:rotate(20deg);
+    animation:badgeSweep 3.8s ease-in-out infinite;
+}
+
+.stat-chip{
+    min-width:64px;
+    justify-content:center;
+    padding:5px 8px;
+    border:1px solid rgba(255,204,0,.25);
+    border-radius:12px;
+    background:rgba(255,204,0,.06);
+    transition:.25s;
+}
+
+.stat-chip.score-pop{
+    animation:scorePop .45s cubic-bezier(.2,1.5,.4,1);
+}
+
+.timer-badge{
+    position:relative;
+    overflow:hidden;
+    min-width:72px;
+}
+
+.timer-badge::after{
+    content:"";
+    position:absolute;
+    left:0;
+    bottom:0;
+    width:100%;
+    height:2px;
+    background:var(--neon-red);
+    transform-origin:left;
+    transform:scaleX(var(--timer-progress,1));
+    transition:transform .25s linear;
+}
+
+.powerups-bar{
+    position:relative;
+    border-bottom:1px solid rgba(0,240,255,.08);
+}
+
+.power-btn{
+    position:relative;
+    overflow:hidden;
+    min-height:52px;
+    backdrop-filter:blur(8px);
+}
+
+.power-btn::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:linear-gradient(110deg,transparent,rgba(255,255,255,.12),transparent);
+    transform:translateX(-130%);
+    transition:.45s;
+}
+
+.power-btn:hover:not(:disabled)::before{
+    transform:translateX(130%);
+}
+
+.power-btn.power-used{
+    animation:powerUsed .5s ease;
+}
+
+.mission-banner{
+    overflow:hidden;
+    min-height:148px;
+}
+
+.mission-banner::before{
+    content:"";
+    position:absolute;
+    width:180px;
+    height:180px;
+    border-radius:50%;
+    left:-80px;
+    top:-90px;
+    border:1px solid rgba(0,240,255,.18);
+    box-shadow:0 0 60px rgba(0,240,255,.12);
+    animation:orbitPulse 4s ease-in-out infinite;
+}
+
+.mission-banner::after{
+    content:"";
+    position:absolute;
+    width:260px;
+    height:2px;
+    right:-100px;
+    bottom:18px;
+    background:linear-gradient(90deg,transparent,var(--neon-purple),transparent);
+    box-shadow:0 0 16px var(--neon-purple);
+    transform:rotate(-10deg);
+    animation:laserPass 3.5s ease-in-out infinite;
+}
+
+.illustration-box{
+    position:relative;
+    z-index:2;
+    text-shadow:0 0 20px rgba(255,255,255,.25);
+    transition:.3s;
+}
+
+.illustration-box.mission-pop{
+    animation:missionPop .65s cubic-bezier(.16,1.3,.3,1);
+}
+
+.question-title{
+    position:relative;
+    padding:14px 15px 14px 18px;
+    border-left:3px solid var(--neon-blue);
+    border-radius:0 14px 14px 0;
+    background:linear-gradient(90deg,rgba(0,240,255,.08),transparent);
+    box-shadow:inset 12px 0 28px rgba(0,240,255,.03);
+}
+
+.question-title::after{
+    content:"QUESTÃO ATIVA";
+    position:absolute;
+    right:0;
+    top:-10px;
+    font-family:'Orbitron',sans-serif;
+    font-size:.48rem;
+    letter-spacing:1.5px;
+    color:var(--neon-blue);
+    background:#07101f;
+    border:1px solid rgba(0,240,255,.35);
+    padding:3px 7px;
+    border-radius:8px;
+}
+
+.options-list{
+    position:relative;
+}
+
+.opt-btn{
+    position:relative;
+    overflow:hidden;
+    min-height:58px;
+    transform:translateY(0);
+    box-shadow:0 4px 18px rgba(0,0,0,.12);
+}
+
+.opt-btn::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:linear-gradient(100deg,transparent 20%,rgba(0,240,255,.08) 50%,transparent 80%);
+    transform:translateX(-120%);
+    transition:.5s;
+}
+
+.opt-btn:hover:not(:disabled)::before{
+    transform:translateX(120%);
+}
+
+.opt-btn.answer-in{
+    animation:optionIn .42s cubic-bezier(.2,.8,.2,1) both;
+}
+
+.opt-btn.correct{
+    animation:correctFlash .7s ease;
+}
+
+.opt-btn.wrong{
+    animation:wrongFlash .5s ease;
+}
+
+.progress-wrap{
+    padding:8px 15px 2px;
+    background:rgba(0,0,0,.28);
+}
+
+.progress-meta{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:5px;
+    font-family:'Orbitron',sans-serif;
+    font-size:.52rem;
+    letter-spacing:1px;
+    color:#8da4bd;
+}
+
+.progress-track{
+    height:5px;
+    border-radius:99px;
+    overflow:hidden;
+    background:rgba(255,255,255,.07);
+}
+
+.progress-fill{
+    height:100%;
+    width:0;
+    border-radius:inherit;
+    background:linear-gradient(90deg,var(--neon-blue),var(--neon-purple),var(--neon-green));
+    box-shadow:0 0 12px rgba(0,240,255,.55);
+    transition:width .6s cubic-bezier(.2,.8,.2,1);
+}
+
+#fx-layer{
+    position:fixed;
+    inset:0;
+    z-index:9998;
+    pointer-events:none;
+    overflow:hidden;
+}
+
+.fx-particle{
+    position:absolute;
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:var(--neon-blue);
+    box-shadow:0 0 12px currentColor;
+    animation:particleBurst .75s cubic-bezier(.1,.7,.2,1) forwards;
+}
+
+.float-message{
+    position:fixed;
+    left:50%;
+    top:50%;
+    z-index:10001;
+    transform:translate(-50%,-50%) scale(.7);
+    width:min(88vw,360px);
+    padding:18px 20px;
+    border:1px solid rgba(0,240,255,.65);
+    border-radius:18px;
+    background:linear-gradient(135deg,rgba(4,13,28,.97),rgba(20,8,42,.96));
+    box-shadow:0 0 40px rgba(0,240,255,.25),inset 0 0 30px rgba(0,240,255,.05);
+    text-align:center;
+    color:#fff;
+    opacity:0;
+    pointer-events:none;
+    transition:.22s cubic-bezier(.2,.9,.2,1);
+}
+
+.float-message.show{
+    opacity:1;
+    transform:translate(-50%,-50%) scale(1);
+}
+
+.float-message .hint-icon{
+    font-size:2rem;
+    display:block;
+    margin-bottom:5px;
+    animation:hintIcon .65s ease infinite alternate;
+}
+
+.float-message .hint-label{
+    color:var(--neon-blue);
+    font:900 .62rem 'Orbitron',sans-serif;
+    letter-spacing:2px;
+}
+
+.float-message .hint-text{
+    margin-top:7px;
+    font-size:1rem;
+    line-height:1.35;
+    font-weight:700;
+}
+
+.quick-tip{
+    position:fixed;
+    left:50%;
+    top:14%;
+    z-index:10000;
+    width:min(90vw,390px);
+    transform:translate(-50%,-30px);
+    opacity:0;
+    pointer-events:none;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px 14px;
+    border:1px solid rgba(0,240,255,.45);
+    border-radius:12px;
+    background:rgba(4,10,22,.88);
+    backdrop-filter:blur(12px);
+    box-shadow:0 0 25px rgba(0,240,255,.15);
+    transition:.18s ease;
+}
+
+.quick-tip.active{
+    opacity:1;
+    transform:translate(-50%,0);
+}
+
+.quick-tip strong{
+    color:var(--neon-yellow);
+    font-family:'Orbitron',sans-serif;
+    font-size:.58rem;
+    white-space:nowrap;
+}
+
+.quick-tip span{
+    font-size:.76rem;
+    color:#dbe8f5;
+}
+
+.toast{
+    position:fixed;
+    left:50%;
+    bottom:28px;
+    z-index:10002;
+    transform:translate(-50%,30px);
+    opacity:0;
+    pointer-events:none;
+    padding:11px 17px;
+    border-radius:999px;
+    background:rgba(4,10,22,.94);
+    border:1px solid var(--neon-blue);
+    box-shadow:0 0 25px rgba(0,240,255,.25);
+    font-weight:800;
+    font-size:.8rem;
+    transition:.25s cubic-bezier(.2,.8,.2,1);
+}
+
+.toast.show{
+    opacity:1;
+    transform:translate(-50%,0);
+}
+
+.screen-enter{
+    animation:screenEnter .55s cubic-bezier(.2,.8,.2,1);
+}
+
+.shield-mode{
+    box-shadow:0 0 35px rgba(0,240,255,.35),0 0 80px rgba(0,240,255,.12),inset 0 0 30px rgba(0,240,255,.1)!important;
+}
+
+.shield-mode::after{
+    content:"";
+    position:absolute;
+    inset:4px;
+    border:2px solid rgba(0,240,255,.32);
+    border-radius:24px;
+    pointer-events:none;
+    animation:shieldPulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes appEnter{
+    from{opacity:0;transform:scale(.96) translateY(18px)}
+    to{opacity:1;transform:scale(1) translateY(0)}
+}
+@keyframes glassSweep{
+    0%,55%{transform:translateX(-120%)}
+    72%,100%{transform:translateX(120%)}
+}
+@keyframes badgeSweep{
+    0%,45%{left:-80%}
+    65%,100%{left:140%}
+}
+@keyframes gridDrift{
+    from{background-position:0 0,0 0}
+    to{background-position:42px 42px,42px 42px}
+}
+@keyframes scorePop{
+    0%{transform:scale(1)}
+    45%{transform:scale(1.28);box-shadow:0 0 22px rgba(255,204,0,.55)}
+    100%{transform:scale(1)}
+}
+@keyframes powerUsed{
+    0%{transform:scale(1);filter:brightness(1)}
+    40%{transform:scale(1.12);filter:brightness(1.8)}
+    100%{transform:scale(.96);filter:brightness(.7)}
+}
+@keyframes missionPop{
+    0%{opacity:0;transform:scale(.7) rotate(-4deg)}
+    65%{opacity:1;transform:scale(1.08) rotate(1deg)}
+    100%{transform:scale(1) rotate(0)}
+}
+@keyframes laserPass{
+    0%,100%{opacity:0;transform:translateX(80px) rotate(-10deg)}
+    35%,65%{opacity:1;transform:translateX(-80px) rotate(-10deg)}
+}
+@keyframes optionIn{
+    from{opacity:0;transform:translateX(35px) scale(.97)}
+    to{opacity:1;transform:translateX(0) scale(1)}
+}
+@keyframes correctFlash{
+    0%{transform:scale(1)}
+    35%{transform:scale(1.04);box-shadow:var(--green-glow)}
+    100%{transform:scale(1)}
+}
+@keyframes wrongFlash{
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-7px)}
+    50%{transform:translateX(7px)}
+    75%{transform:translateX(-4px)}
+}
+@keyframes particleBurst{
+    0%{opacity:1;transform:translate(0,0) scale(1)}
+    100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(360deg) scale(.1)}
+}
+@keyframes hintIcon{
+    from{transform:translateY(0) rotate(-4deg)}
+    to{transform:translateY(-5px) rotate(4deg)}
+}
+@keyframes screenEnter{
+    from{opacity:0;transform:translateY(16px) scale(.985)}
+    to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes shieldPulse{
+    from{opacity:.35;box-shadow:inset 0 0 15px rgba(0,240,255,.1)}
+    to{opacity:1;box-shadow:inset 0 0 30px rgba(0,240,255,.18)}
+}
+
+@media(max-width:420px){
+    .float-message{top:46%}
+    .quick-tip{top:9%}
+    .question-title::after{font-size:.42rem}
+}
+
+    
+/* ==========================================================
+   VISUAL V2 — MAIS CINEMÁTICO / SEM ALTERAR O BANCO
+========================================================== */
+
+#fx-layer{
+    mix-blend-mode:screen;
+}
+
+body::after{
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:9990;
+    pointer-events:none;
+    opacity:.10;
+    background:repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(255,255,255,.035) 4px
+    );
+    animation:scanMove 8s linear infinite;
+}
+
+.app-window{
+    box-shadow:
+        0 0 0 1px rgba(0,240,255,.08),
+        0 25px 80px rgba(0,0,0,.45),
+        0 0 55px rgba(0,240,255,.08);
+}
+
+.app-window::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    pointer-events:none;
+    z-index:19;
+    background:
+        radial-gradient(circle at 10% 10%,rgba(0,240,255,.08),transparent 25%),
+        radial-gradient(circle at 90% 90%,rgba(160,0,255,.08),transparent 28%);
+}
+
+.question-title{
+    animation:titleGlow 2.2s ease-in-out infinite alternate;
+}
+
+.opt-btn{
+    transition:
+        transform .18s cubic-bezier(.2,.8,.2,1),
+        box-shadow .18s,
+        border-color .18s,
+        background .18s;
+}
+
+.opt-btn:hover:not(:disabled){
+    transform:translateY(-4px) scale(1.012);
+    box-shadow:
+        0 10px 28px rgba(0,0,0,.28),
+        0 0 18px rgba(0,240,255,.12);
+}
+
+.opt-btn:active:not(:disabled){
+    transform:translateY(-1px) scale(.985);
+}
+
+.power-btn:hover:not(:disabled){
+    transform:translateY(-3px) scale(1.035);
+    filter:brightness(1.15);
+}
+
+.mission-banner{
+    box-shadow:
+        inset 0 0 35px rgba(0,240,255,.035),
+        0 10px 35px rgba(0,0,0,.16);
+}
+
+.quick-tip{
+    top:10%;
+    border-left:3px solid var(--neon-yellow);
+    animation:none;
+}
+
+.quick-tip.active{
+    animation:quickTipIn .25s cubic-bezier(.15,.9,.2,1);
+}
+
+.float-message{
+    border-width:1px;
+    animation:none;
+}
+
+.float-message.show{
+    animation:hintAppear .32s cubic-bezier(.15,1.2,.25,1);
+}
+
+@keyframes quickTipIn{
+    0%{opacity:0;transform:translate(-50%,-25px) scale(.94)}
+    100%{opacity:1;transform:translate(-50%,0) scale(1)}
+}
+
+@keyframes hintAppear{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.55) rotate(-2deg)}
+    65%{opacity:1;transform:translate(-50%,-50%) scale(1.06) rotate(.5deg)}
+    100%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}
+}
+
+@keyframes titleGlow{
+    from{box-shadow:inset 12px 0 28px rgba(0,240,255,.025)}
+    to{box-shadow:inset 12px 0 34px rgba(0,240,255,.09)}
+}
+
+@keyframes scanMove{
+    from{transform:translateY(0)}
+    to{transform:translateY(8px)}
+}
+
+
+/* CORREÇÃO DEFINITIVA DA DICA */
+#hint-message{
+    display:none !important;
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+}
+#hint-message.show{
+    display:block !important;
+    opacity:1;
+    visibility:visible;
+    pointer-events:none;
+    animation:hintAppear .32s cubic-bezier(.15,1.2,.25,1);
+}
+
+</style>
+</head>
+
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<!-- CAMADA DE EFEITOS E FEEDBACK -->
+<div id="fx-layer"></div>
+<div id="quick-tip" class="quick-tip">
+    <strong>⚡ DICA RÁPIDA</strong>
+    <span id="quick-tip-text">Pense rápido e escolha com atenção!</span>
+</div>
+<div id="toast" class="toast"></div>
+<div id="hint-message" class="float-message">
+    <span class="hint-icon">💡</span>
+    <span class="hint-label">DICA ONEE • 200 PONTOS</span>
+    <div id="hint-text" class="hint-text"></div>
+</div>
+
+
+<div class="app-window" id="app-window">
+
+    <!-- =====================================================
+         TELA INICIAL
+    ====================================================== -->
+
+    <div id="screen-start" class="start-container">
+
+        <div style="font-size:2.5rem;margin-bottom:5px;">
+            ⚡
+        </div>
+
+        <h1 style="
+            font-family:'Orbitron';
+            font-size:1.8rem;
+            color:var(--neon-blue);
+            text-shadow:0 0 10px var(--neon-blue);
+        ">
+            ONEE MAX ULTIMATE
+        </h1>
+
+        <p style="
+            color:#aaa;
+            font-size:.85rem;
+            margin-bottom:15px;
+        ">
+            Olimpíada Nacional de Eficiência Energética
+        </p>
+
+
+        <!-- AVATARES -->
+
+        <label style="
+            font-size:.8rem;
+            color:var(--neon-blue);
+            font-weight:700;
+            display:block;
+            text-align:left;
+        ">
+            <i class="fa-solid fa-robot"></i>
+            ESCOLHA SEU MASCOTE:
+        </label>
+
+
+        <div class="avatar-grid">
+
+            <div
+                class="avatar-card selected"
+                onclick="selectAvatar(this,'Faisquinha','⚡')"
+            >
+                <div class="icon">⚡</div>
+                <div class="name">Faisquinha</div>
+            </div>
+
+            <div
+                class="avatar-card"
+                onclick="selectAvatar(this,'Luzia','💡')"
+            >
+                <div class="icon">💡</div>
+                <div class="name">Luzia</div>
+            </div>
+
+            <div
+                class="avatar-card"
+                onclick="selectAvatar(this,'Giga-Watt','🤖')"
+            >
+                <div class="icon">🤖</div>
+                <div class="name">Giga-Watt</div>
+            </div>
+
+            <div
+                class="avatar-card"
+                onclick="selectAvatar(this,'Eco-Ninja','🍃')"
+            >
+                <div class="icon">🍃</div>
+                <div class="name">Eco-Ninja</div>
+            </div>
+
+        </div>
+
+
+        <!-- NOME -->
+
+        <div class="input-group">
+
+            <label>
+                <i class="fa-solid fa-user"></i>
+                Nome Completo do Aluno:
+            </label>
+
+            <input
+                type="text"
+                id="student-name"
+                placeholder="Digite seu nome..."
+                autocomplete="off"
+                maxlength="100"
+            >
+
+        </div>
+
+
+        <!-- SÉRIE -->
+
+        <div class="input-group">
+
+            <label>
+                <i class="fa-solid fa-graduation-cap"></i>
+                Série / Ano:
+            </label>
+
+            <select id="student-grade">
+
+                <option value="" disabled selected>
+                    Selecione a série...
+                </option>
+
+                <option value="8º Ano EF">
+                    8º Ano - Ensino Fundamental
+                </option>
+
+                <option value="9º Ano EF">
+                    9º Ano - Ensino Fundamental
+                </option>
+
+                <option value="1º Ano EM">
+                    1º Ano - Ensino Médio
+                </option>
+
+                <option value="2º Ano EM">
+                    2º Ano - Ensino Médio
+                </option>
+
+                <option value="3º Ano EM">
+                    3º Ano - Ensino Médio
+                </option>
+
+            </select>
+
+        </div>
+
+
+        <button class="btn-main" onclick="startQuiz()">
+
+            INICIAR MISSÃO
+
+            <i class="fa-solid fa-play"></i>
+
+        </button>
+
+    </div>
+
+
+    <!-- =====================================================
+         TELA DO JOGO
+    ====================================================== -->
+
+    <div id="screen-game" class="hidden">
+
+
+        <!-- HUD -->
+
+        <div class="top-bar">
+
+            <div class="brand-badge">
+
+                <i class="fa-solid fa-bolt"></i>
+
+                ONEE MAX
+
+            </div>
+
+
+            <div class="stat-chip">
+
+                <i class="fa-solid fa-trophy"></i>
+
+                <span id="txt-score">0</span>
+
+            </div>
+
+
+            <div class="timer-badge" id="txt-timer">
+
+                <i class="fa-solid fa-hourglass-half"></i>
+
+                <span id="timer-num">20</span>s
+
+            </div>
+
+
+            <button
+                class="audio-toggle"
+                id="btn-audio"
+                onclick="toggleBGM()"
+            >
+
+                <i class="fa-solid fa-volume-high"></i>
+
+            </button>
+
+        </div>
+
+
+        <!-- PODERES -->
+
+        <div class="powerups-bar">
+
+            <button
+                class="power-btn"
+                id="pwr-5050"
+                onclick="usePower5050()"
+            >
+
+                <i class="fa-solid fa-bolt-lightning"></i>
+
+                50:50 (100p)
+
+            </button>
+
+
+            <button
+                class="power-btn"
+                id="pwr-shield"
+                onclick="usePowerShield()"
+            >
+
+                <i class="fa-solid fa-shield-halved"></i>
+
+                Escudo (150p)
+
+            </button>
+
+
+            <button
+                class="power-btn"
+                id="pwr-time"
+                onclick="usePowerTime()"
+            >
+
+                <i class="fa-solid fa-clock-rotate-left"></i>
+
+                +10s (80p)
+
+            </button>
+
+
+            <button
+                class="power-btn"
+                id="pwr-hint"
+                onclick="usePowerHint()"
+            >
+
+                <i class="fa-solid fa-lightbulb"></i>
+
+                Dica (200p)
+
+            </button>
+
+        </div>
+
+
+        
+<div class="progress-wrap">
+    <div class="progress-meta">
+        <span id="progress-label">PROGRESSO DA MISSÃO</span>
+        <span id="progress-percent">0%</span>
+    </div>
+    <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+    </div>
+</div>
+
+        <!-- MISSÃO -->
+
+        <div class="mission-banner">
+
+            <div
+                class="combo-badge hidden"
+                id="lbl-combo"
+            >
+                🔥 COMBO x2
+            </div>
+
+
+            <div class="mission-header-info">
+
+                <span
+                    class="mission-number"
+                    id="lbl-mission-num"
+                >
+                    MISSÃO 1 / 30
+                </span>
+
+
+                <span
+                    class="category-tag"
+                    id="lbl-category"
+                >
+                    INCÊNDIOS
+                </span>
+
+            </div>
+
+
+            <div
+                class="illustration-box"
+                id="lbl-icon"
+            >
+                🍳 🔥
+            </div>
+
+        </div>
+
+
+        <!-- QUESTÃO -->
+
+        <div class="content-area">
+
+            <h2
+                class="question-title"
+                id="lbl-question"
+            >
+                Carregando pergunta...
+            </h2>
+
+
+            <div
+                class="options-list"
+                id="options-box"
+            ></div>
+
+        </div>
+
+    </div>
+
+
+    <!-- =====================================================
+         TELA FINAL
+    ====================================================== -->
+
+    <div
+        id="screen-result"
+        class="start-container hidden"
+    >
+
+        <div style="
+            font-size:3rem;
+            margin-bottom:5px;
+        ">
+            🏆
+        </div>
+
+
+        <h1 style="
+            font-family:'Orbitron';
+            font-size:1.6rem;
+            color:var(--neon-green);
+        ">
+            MISSÃO CONCLUÍDA!
+        </h1>
+
+
+        <p
+            id="res-user"
+            style="
+                color:#aaa;
+                font-weight:700;
+                margin-top:5px;
+            "
+        ></p>
+
+
+        <!-- ESTATÍSTICAS -->
+
+        <div class="result-grid">
+
+
+            <div
+                class="result-card"
+                style="
+                    border:1px solid var(--neon-green);
+                    background:rgba(0,255,102,.1);
+                "
+            >
+
+                <div class="result-label">
+                    ACERTOS
+                </div>
+
+                <strong
+                    id="res-acertos"
+                    class="result-value"
+                    style="color:var(--neon-green);"
+                >
+                    0
+                </strong>
+
+            </div>
+
+
+            <div
+                class="result-card"
+                style="
+                    border:1px solid var(--neon-red);
+                    background:rgba(255,0,85,.1);
+                "
+            >
+
+                <div class="result-label">
+                    ERROS
+                </div>
+
+                <strong
+                    id="res-erros"
+                    class="result-value"
+                    style="color:var(--neon-red);"
+                >
+                    0
+                </strong>
+
+            </div>
+
+
+            <div
+                class="result-card"
+                style="
+                    border:1px solid var(--neon-blue);
+                    background:rgba(0,240,255,.1);
+                "
+            >
+
+                <div class="result-label">
+                    APROVEITAMENTO
+                </div>
+
+                <strong
+                    id="res-aproveitamento"
+                    class="result-value"
+                    style="color:var(--neon-blue);"
+                >
+                    0%
+                </strong>
+
+            </div>
+
+        </div>
+
+
+        <!-- PONTUAÇÃO -->
+
+        <div style="
+            margin:15px 0;
+            background:rgba(0,240,255,.1);
+            padding:15px;
+            border-radius:18px;
+            border:1px solid var(--neon-blue);
+        ">
+
+            <span style="
+                font-size:.8rem;
+                color:#aaa;
+                font-weight:700;
+            ">
+                PONTUAÇÃO FINAL
+            </span>
+
+
+            <h2
+                id="res-score"
+                style="
+                    font-family:'Orbitron';
+                    font-size:2.8rem;
+                    color:var(--neon-yellow);
+                "
+            >
+                0
+            </h2>
+
+        </div>
+
+
+        <!-- STATUS DO BANCO -->
+
+        <div
+            id="save-status"
+            class="save-status"
+        >
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            Salvando resultado...
+        </div>
+
+
+        <!-- RANKING -->
+
+        <div class="leaderboard-box">
+
+            <div style="
+                font-family:'Orbitron';
+                font-size:.85rem;
+                color:var(--neon-blue);
+                margin-bottom:8px;
+            ">
+
+                <i class="fa-solid fa-ranking-star"></i>
+
+                TOP 5 PLACAR DE LÍDERES
+
+            </div>
+
+
+            <div id="leaderboard-list"></div>
+
+        </div>
+
+
+        <!-- GABARITO -->
+
+        <div style="
+            text-align:left;
+            font-size:.85rem;
+            color:var(--neon-purple);
+            font-weight:700;
+            margin-top:10px;
+        ">
+
+            <i class="fa-solid fa-book-open"></i>
+
+            REVISÃO DA SUA MISSÃO (GABARITO):
+
+        </div>
+
+
+        <div
+            class="review-box"
+            id="review-list"
+        ></div>
+
+
+        <button
+            class="btn-main"
+            onclick="location.reload()"
+        >
+
+            JOGAR NOVAMENTE
+
+            <i class="fa-solid fa-rotate-right"></i>
+
+        </button>
+
+    </div>
+
+</div>
+
+
+<script>
+
+/* ==========================================================
+   GOOGLE PLANILHAS
+========================================================== */
+
+const GOOGLE_SHEETS_URL =
+"https://script.google.com/macros/s/AKfycbxFfIzC5OIrfu1Mvtf2lzBCxPujGiX32al85GAnzzXkJGI8pmMLYhfiu1pkuLE_Ki5g/exec";
+
+
+/* ==========================================================
+   ENVIO DO RESULTADO
+========================================================== */
+
+async function salvarResultadoGoogleSheets() {
+
+    const acertos =
+        userAnswers.filter(a => a.isCorrect).length;
+
+    const erros =
+        userAnswers.length - acertos;
+
+    const aproveitamento =
+        database.length > 0
+        ? (acertos / database.length) * 100
+        : 0;
+
+
+    const resultado = {
+
+        nome: studentData.name,
+
+        serie: studentData.grade,
+
+        acertos: acertos,
+
+        erros: erros,
+
+        aproveitamento:
+            aproveitamento.toFixed(1) + "%",
+
+        pontuacao: score,
+
+        mascote: selectedAvatar.name
+
+    };
+
+
+    console.log(
+        "Resultado enviado:",
+        resultado
+    );
+
+
+    try {
+
+        await fetch(
+            GOOGLE_SHEETS_URL,
+            {
+                method: "POST",
+
+                mode: "no-cors",
+
+                headers: {
+                    "Content-Type":
+                        "text/plain;charset=utf-8"
+                },
+
+                body:
+                    JSON.stringify(resultado)
+            }
+        );
+
+
+        console.log(
+            "Resultado enviado para o Google Planilhas."
+        );
+
+
+        const status =
+            document.getElementById(
+                "save-status"
+            );
+
+
+        if (status) {
+
+            status.innerHTML =
+                '<i class="fa-solid fa-circle-check"></i> Resultado salvo no sistema!';
+
+            status.style.color =
+                "var(--neon-green)";
+
+        }
+
+
+        return true;
+
+
+    } catch (erro) {
+
+        console.error(
+            "Erro ao enviar resultado:",
+            erro
+        );
+
+
+        const status =
+            document.getElementById(
+                "save-status"
+            );
+
+
+        if (status) {
+
+            status.innerHTML =
+                '<i class="fa-solid fa-triangle-exclamation"></i> Resultado finalizado. Verifique a conexão.';
+
+            status.style.color =
+                "var(--neon-yellow)";
+
+        }
+
+
+        return false;
+    }
+}
+
+
+/* ==========================================================
+   ÁUDIO
+========================================================== */
+
+const AudioFX = {
+
+    ctx: null,
+
+    bgmGain: null,
+
+    bgmPlaying: false,
+
+    bgmInterval: null,
+
+
+    init() {
+
+        if (!this.ctx) {
+
+            this.ctx =
+                new (
+                    window.AudioContext ||
+                    window.webkitAudioContext
+                )();
+
+        }
+
+        if (
+            this.ctx.state === "suspended"
+        ) {
+
+            this.ctx.resume();
+
+        }
+
+    },
+
+
+    playSuccess() {
+
+        this.init();
+
+        const osc =
+            this.ctx.createOscillator();
+
+        const gain =
+            this.ctx.createGain();
+
+
+        osc.type = "sine";
+
+
+        osc.frequency.setValueAtTime(
+            523.25,
+            this.ctx.currentTime
+        );
+
+
+        osc.frequency.exponentialRampToValueAtTime(
+            880,
+            this.ctx.currentTime + .2
+        );
+
+
+        gain.gain.setValueAtTime(
+            .3,
+            this.ctx.currentTime
+        );
+
+
+        gain.gain.exponentialRampToValueAtTime(
+            .01,
+            this.ctx.currentTime + .3
+        );
+
+
+        osc.connect(gain);
+
+        gain.connect(
+            this.ctx.destination
+        );
+
+
+        osc.start();
+
+        osc.stop(
+            this.ctx.currentTime + .3
+        );
+
+    },
+
+
+    playError() {
+
+        this.init();
+
+        const osc =
+            this.ctx.createOscillator();
+
+        const gain =
+            this.ctx.createGain();
+
+
+        osc.type = "sawtooth";
+
+
+        osc.frequency.setValueAtTime(
+            180,
+            this.ctx.currentTime
+        );
+
+
+        osc.frequency.exponentialRampToValueAtTime(
+            90,
+            this.ctx.currentTime + .3
+        );
+
+
+        gain.gain.setValueAtTime(
+            .3,
+            this.ctx.currentTime
+        );
+
+
+        gain.gain.exponentialRampToValueAtTime(
+            .01,
+            this.ctx.currentTime + .3
+        );
+
+
+        osc.connect(gain);
+
+        gain.connect(
+            this.ctx.destination
+        );
+
+
+        osc.start();
+
+        osc.stop(
+            this.ctx.currentTime + .3
+        );
+
+    },
+
+
+    playTick() {
+
+        this.init();
+
+        const osc =
+            this.ctx.createOscillator();
+
+        const gain =
+            this.ctx.createGain();
+
+
+        osc.type = "square";
+
+
+        osc.frequency.setValueAtTime(
+            800,
+            this.ctx.currentTime
+        );
+
+
+        gain.gain.setValueAtTime(
+            .05,
+            this.ctx.currentTime
+        );
+
+
+        gain.gain.exponentialRampToValueAtTime(
+            .001,
+            this.ctx.currentTime + .05
+        );
+
+
+        osc.connect(gain);
+
+        gain.connect(
+            this.ctx.destination
+        );
+
+
+        osc.start();
+
+        osc.stop(
+            this.ctx.currentTime + .05
+        );
+
+    },
+
+
+    startBGM() {
+
+        this.init();
+
+
+        if (this.bgmPlaying)
+            return;
+
+
+        this.bgmGain =
+            this.ctx.createGain();
+
+
+        this.bgmGain.gain.setValueAtTime(
+            .03,
+            this.ctx.currentTime
+        );
+
+
+        this.bgmGain.connect(
+            this.ctx.destination
+        );
+
+
+        let step = 0;
+
+
+        const notes = [
+            220,
+            261.63,
+            329.63,
+            392,
+            440,
+            392,
+            329.63,
+            261.63
+        ];
+
+
+        this.bgmInterval =
+            setInterval(() => {
+
+                if (!this.bgmPlaying)
+                    return;
+
+
+                const osc =
+                    this.ctx.createOscillator();
+
+
+                osc.type = "triangle";
+
+
+                osc.frequency.setValueAtTime(
+                    notes[
+                        step %
+                        notes.length
+                    ],
+                    this.ctx.currentTime
+                );
+
+
+                const noteGain =
+                    this.ctx.createGain();
+
+
+                noteGain.gain.setValueAtTime(
+                    .02,
+                    this.ctx.currentTime
+                );
+
+
+                noteGain.gain.exponentialRampToValueAtTime(
+                    .001,
+                    this.ctx.currentTime + .2
+                );
+
+
+                osc.connect(noteGain);
+
+                noteGain.connect(
+                    this.bgmGain
+                );
+
+
+                osc.start();
+
+                osc.stop(
+                    this.ctx.currentTime + .2
+                );
+
+
+                step++;
+
+            },200);
+
+
+        this.bgmPlaying = true;
+
+    },
+
+
+    stopBGM() {
+
+        this.bgmPlaying = false;
+
+
+        if (this.bgmInterval) {
+
+            clearInterval(
+                this.bgmInterval
+            );
+
+            this.bgmInterval = null;
+
+        }
+
+    }
+
+};
+
+
+/* ==========================================================
+   BANCO DE QUESTÕES
+========================================================== */
+
+const database = [
+
+{
+    cat:"INCÊNDIOS",
+    icon:"🍳 🔥",
+
+    q:"Fritadeira Elétrica em Chamas! A fritadeira começou a incendiar na tomada da cozinha! O fogo está subindo. Qual a 1ª ação?",
+
+    opts:[
+        "Desligar o disjuntor geral antes de usar extintor Classe C.",
+        "Assoprar com força para apagar as chamas.",
+        "Jogar um balde de água fria direto na fritadeira.",
+        "Jogar um pano de prato seco por cima do fogo."
+    ],
+
+    ans:0,
+
+    exp:"Água conduz eletricidade e piora o fogo elétrico. O disjuntor é a prioridade."
+},
+
+{
+    cat:"BANHO",
+    icon:"🚿 ⚡",
+
+    q:"O Chuveiro Voraz! O chuveiro elétrico é o maior vilão da conta no inverno. Como economizar sem passar frio?",
+
+    opts:[
+        "Tomar banho de 20 minutos na posição 'Inverno'.",
+        "Mudar para 'Verão' e limitar o banho a 5 minutos.",
+        "Deixar a água correndo enquanto se ensaboa.",
+        "Ligar dois chuveiros ao mesmo tempo."
+    ],
+
+    ans:1,
+
+    exp:"A chave 'Verão' economiza energia em relação à posição 'Inverno', além de reduzir o tempo do banho."
+},
+
+{
+    cat:"COZINHA",
+    icon:"🧊 ☀️",
+
+    q:"O Posicionamento da Geladeira! Onde JAMAIS devemos instalar a geladeira na cozinha?",
+
+    opts:[
+        "Em local arejado e longe do sol.",
+        "A 15 cm de distância da parede.",
+        "Ao lado do fogão ou onde pega sol direto.",
+        "Em um piso bem nivelado."
+    ],
+
+    ans:2,
+
+    exp:"Fontes de calor fazem o motor da geladeira trabalhar mais para resfriar."
+},
+
+{
+    cat:"ROUPAS",
+    icon:"👔 ⚡",
+
+    q:"O Ferro de Passar! O ferro consome muita energia para aquecer. Qual a técnica correta de uso?",
+
+    opts:[
+        "Passar uma peça por dia logo cedo.",
+        "Deixar ligado enquanto dobra as roupas.",
+        "Acumular grandes quantidades e passar tudo de uma vez.",
+        "Usar sempre na temperatura máxima."
+    ],
+
+    ans:2,
+
+    exp:"Aquecer o ferro gasta energia; aproveite o aquecimento para várias peças."
+},
+
+{
+    cat:"ILUMINAÇÃO",
+    icon:"💡 🌱",
+
+    q:"Modernização de Lâmpadas! Qual a tecnologia ideal para trocar as lâmpadas velhas da escola?",
+
+    opts:[
+        "Lâmpadas Incandescentes.",
+        "Lâmpadas Halógenas.",
+        "Lâmpadas de LED.",
+        "Lâmpadas Fluorescentes antigas."
+    ],
+
+    ans:2,
+
+    exp:"O LED apresenta alta eficiência e longa vida útil."
+},
+
+{
+    cat:"STAND-BY",
+    icon:"📺 🔴",
+
+    q:"O Fantasma Vermelho! O que significa aquela luzinha vermelha acesa no televisor desligado?",
+
+    opts:[
+        "Consumo zero de energia.",
+        "Modo Stand-By consumindo eletricidade continuamente.",
+        "Que o aparelho está recarregando a bateria.",
+        "Segurança contra raios."
+    ],
+
+    ans:1,
+
+    exp:"O modo Stand-By mantém o aparelho parcialmente energizado."
+},
+
+{
+    cat:"AR-CONDICIONADO",
+    icon:"❄️ 🚪",
+
+    q:"Climatização Eficiente! Para usar o ar-condicionado gastando o mínimo possível, devemos:",
+
+    opts:[
+        "Deixar portas e janelas abertas para circular o ar.",
+        "Ajustar em 17°C com o ambiente aberto.",
+        "Manter portas/janelas fechadas e ajustar em temperatura confortável.",
+        "Nunca limpar os filtros do aparelho."
+    ],
+
+    ans:2,
+
+    exp:"Ambientes fechados e temperatura adequada ajudam a reduzir o consumo."
+},
+
+{
+    cat:"PROCEL",
+    icon:"🏷️ ⭐",
+
+    q:"O Selo de Ouro! Na compra de um novo eletrodoméstico, qual classificação indica maior eficiência dentro da categoria?",
+
+    opts:[
+        "Selo Procel A.",
+        "Selo Procel E.",
+        "Apenas a cor da caixa.",
+        "Qualquer etiqueta da loja."
+    ],
+
+    ans:0,
+
+    exp:"A classificação A indica equipamentos mais eficientes dentro da categoria."
+},
+
+{
+    cat:"CARREGADOR",
+    icon:"📱 🔌",
+
+    q:"Carregador na Tomada! Deixar o carregador de celular ligado à tomada sem o celular é:",
+
+    opts:[
+        "Excelente para manter o carregador pronto.",
+        "Um desperdício de energia e uma prática que deve ser evitada.",
+        "Recomendado pelo fabricante.",
+        "Inofensivo e sem nenhum consumo."
+    ],
+
+    ans:1,
+
+    exp:"É recomendado retirar carregadores da tomada quando não estão sendo utilizados."
+},
+
+{
+    cat:"CONGELADOR",
+    icon:"🧊 ⛏️",
+
+    q:"Gelo em Excesso! O acúmulo espesso de gelo no congelador provoca:",
+
+    opts:[
+        "Economia de energia elétrica.",
+        "Aumento no trabalho do motor e maior consumo.",
+        "Melhora na conservação dos alimentos.",
+        "Resfriamento mais rápido."
+    ],
+
+    ans:1,
+
+    exp:"O excesso de gelo pode prejudicar a eficiência do equipamento."
+},
+
+{
+    cat:"RENOVÁVEL",
+    icon:"☀️ 🚁",
+
+    q:"Energia Limpa! Qual das opções abaixo utiliza uma fonte de energia renovável?",
+
+    opts:[
+        "Usina a Carvão Mineral.",
+        "Gerador a Diesel.",
+        "Painel Fotovoltaico (Solar).",
+        "Gás Natural."
+    ],
+
+    ans:2,
+
+    exp:"A energia solar utiliza a radiação do Sol como fonte renovável."
+},
+
+{
+    cat:"LAVANDERIA",
+    icon:"🧺 💧",
+
+    q:"Máquina de Lavar! Como lavar roupas com o menor impacto de água e energia?",
+
+    opts:[
+        "Lavar duas camisetas por ciclo.",
+        "Usar a capacidade adequada da máquina e a dosagem correta.",
+        "Usar sempre a função água quente.",
+        "Fazer vários enxágues desnecessários."
+    ],
+
+    ans:1,
+
+    exp:"Usar adequadamente a capacidade da máquina evita desperdícios de água e energia."
+},
+
+{
+    cat:"FOGÃO",
+    icon:"🍲 🔥",
+
+    q:"Cozinhando Consciente! Qual hábito reduz o tempo de cozimento e o consumo de energia?",
+
+    opts:[
+        "Usar panelas sem tampa.",
+        "Usar panelas menores que o queimador.",
+        "Tampar as panelas durante o cozimento.",
+        "Abrir o forno frequentemente."
+    ],
+
+    ans:2,
+
+    exp:"Tampar as panelas ajuda a conservar o calor e acelerar o cozimento."
+},
+
+{
+    cat:"INFORMÁTICA",
+    icon:"💻 ⏸️",
+
+    q:"Computador na Escola! Ao sair para o recreio, o que fazer com o computador?",
+
+    opts:[
+        "Deixar vídeos rodando no brilho máximo.",
+        "Desligar o monitor ou ativar o modo de suspensão.",
+        "Deixar jogos abertos em segundo plano.",
+        "Retirar os cabos da parede com violência."
+    ],
+
+    ans:1,
+
+    exp:"O modo de suspensão reduz significativamente o consumo durante períodos de inatividade."
+},
+
+{
+    cat:"SEGURANÇA",
+    icon:"⚠️ 🔌",
+
+    q:"Cheiro de Queimado! Você sente cheiro de plástico queimado vindo de uma tomada. O que fazer?",
+
+    opts:[
+        "Jogar água na tomada.",
+        "Desligar imediatamente o disjuntor do circuito e avisar um adulto/responsável.",
+        "Puxar o fio com força.",
+        "Ignorar até ver chamas."
+    ],
+
+    ans:1,
+
+    exp:"Desligar a energia e procurar ajuda reduz o risco de choque e incêndio."
+},
+
+{
+    cat:"AQUECIMENTO",
+    icon:"☀️ 🚿",
+
+    q:"Aquecedor Solar! Qual a maior vantagem do aquecedor solar térmico em residências?",
+
+    opts:[
+        "Reduzir a necessidade de energia elétrica para aquecer a água.",
+        "Funcionar apenas durante a noite.",
+        "Aumentar a conta de energia.",
+        "Gastar combustível fóssil."
+    ],
+
+    ans:0,
+
+    exp:"O aquecimento solar aproveita a energia do Sol para aquecer a água."
+},
+
+{
+    cat:"EÓLICA",
+    icon:"🌪️ 🌬️",
+
+    q:"Força dos Ventos! As turbinas eólicas geram energia através de qual recurso?",
+
+    opts:[
+        "Queima de madeira.",
+        "Movimento das pás gerado pelo vento.",
+        "Calor do vulcão.",
+        "Marés do oceano."
+    ],
+
+    ans:1,
+
+    exp:"O vento movimenta as pás, que acionam o sistema gerador."
+},
+
+{
+    cat:"SOBRECARGA",
+    icon:"🔌 💥",
+
+    q:"Perigo dos 'Tês'! Ligar vários aparelhos em um único adaptador pode causar:",
+
+    opts:[
+        "Aumento da velocidade da internet.",
+        "Sobrecarga, curto-circuito e incêndio.",
+        "Economia na conta de luz.",
+        "Melhora na voltagem."
+    ],
+
+    ans:1,
+
+    exp:"Muitos equipamentos em um mesmo ponto podem causar sobrecarga e aquecimento."
+},
+
+{
+    cat:"ARQUITETURA",
+    icon:"🏠 🍃",
+
+    q:"Construção Sustentável! Como a arquitetura pode aproveitar melhor a luz natural?",
+
+    opts:[
+        "Uso de janelas amplas e cores claras.",
+        "Fechamento de todas as aberturas.",
+        "Paredes pretas e sem janelas.",
+        "Bloqueio completo da iluminação natural."
+    ],
+
+    ans:0,
+
+    exp:"Janelas e cores claras ajudam a aproveitar e distribuir melhor a iluminação natural."
+},
+
+{
+    cat:"ENTRETENIMENTO",
+    icon:"📺 🚪",
+
+    q:"TV sem Espectadores! Deixar a TV ligada em um cômodo vazio é considerado:",
+
+    opts:[
+        "Ótimo para manter a casa aquecida.",
+        "Desperdício desnecessário de energia elétrica.",
+        "Necessário para a durabilidade da tela.",
+        "Prática recomendada pela ONEE."
+    ],
+
+    ans:1,
+
+    exp:"Aparelhos ligados sem necessidade representam desperdício de energia."
+},
+
+{
+    cat:"MATRIZ",
+    icon:"🌊 ⚡",
+
+    q:"Matriz Elétrica Brasileira! Qual é uma das principais fontes geradoras de eletricidade no Brasil?",
+
+    opts:[
+        "Usinas Nucleares.",
+        "Usinas Hidrelétricas.",
+        "Usinas a Carvão.",
+        "Geradores a Gasolina."
+    ],
+
+    ans:1,
+
+    exp:"As hidrelétricas têm importante participação na geração de eletricidade brasileira."
+},
+
+{
+    cat:"MANUTENÇÃO",
+    icon:"⚠️ 🛠️",
+
+    q:"Fio Desencapado! O que fazer ao notar um cabo elétrico com o isolamento rompido?",
+
+    opts:[
+        "Isolar com fita adesiva comum sem desligar a energia.",
+        "Tocar no fio para checar se dá choque.",
+        "Avisar um adulto/técnico para fazer o reparo correto.",
+        "Molhar o fio com água."
+    ],
+
+    ans:2,
+
+    exp:"Fios danificados oferecem risco de choque e devem ser reparados por pessoa capacitada."
+},
+
+{
+    cat:"TARIFAS",
+    icon:"🔴 📈",
+
+    q:"Bandeira Vermelha! O que indica a sinalização da Bandeira Vermelha na conta de luz?",
+
+    opts:[
+        "Energia mais barata e abundante.",
+        "Custo adicional de geração de energia, exigindo atenção ao consumo.",
+        "Energia gratuita para todos.",
+        "Corte obrigatório diário."
+    ],
+
+    ans:1,
+
+    exp:"As bandeiras tarifárias sinalizam condições de geração e possíveis custos adicionais."
+},
+
+{
+    cat:"VEDAÇÃO",
+    icon:"🧊 📝",
+
+    q:"Teste da Folha de Papel! Como saber se a borracha da geladeira está gasta?",
+
+    opts:[
+        "Prender uma folha na porta; se ela deslizar facilmente, a vedação pode estar comprometida.",
+        "Jogar água fervendo na porta.",
+        "Testar com um fósforo aceso.",
+        "Passar detergente nas bordas."
+    ],
+
+    ans:0,
+
+    exp:"Uma vedação comprometida permite entrada de ar e pode reduzir a eficiência da geladeira."
+},
+
+{
+    cat:"CLIMA",
+    icon:"🌍 🍃",
+
+    q:"Impacto Ambiental! Como a eficiência energética ajuda a combater o efeito estufa?",
+
+    opts:[
+        "Diminuindo a necessidade de geração de energia e, em alguns casos, o uso de combustíveis fósseis.",
+        "Aumentando o consumo de plástico.",
+        "Fazendo chover todos os dias.",
+        "Eliminando o vento."
+    ],
+
+    ans:0,
+
+    exp:"Reduzir o desperdício de energia pode diminuir a necessidade de geração adicional e suas emissões associadas."
+},
+
+{
+    cat:"ESCOLA",
+    icon:"🏫 💡",
+
+    q:"Patrulha da Energia! Qual atitude ajuda na eficiência energética da escola?",
+
+    opts:[
+        "Deixar os ventiladores ligados no recreio.",
+        "Criar ações para desligar lâmpadas e projetores sem uso.",
+        "Deixar torneiras pingando.",
+        "Ligar os ar-condicionados com portas abertas."
+    ],
+
+    ans:1,
+
+    exp:"Ações coletivas de desligamento evitam desperdícios durante períodos de ociosidade."
+},
+
+{
+    cat:"DESCARTE",
+    icon:"🔋 ♻️",
+
+    q:"Pilhas e Baterias! Onde descartar pilhas e baterias esgotadas de forma segura?",
+
+    opts:[
+        "No lixo orgânico da cozinha.",
+        "Em pontos de coleta específicos.",
+        "Queimando no quintal.",
+        "Enterrando no vaso de planta."
+    ],
+
+    ans:1,
+
+    exp:"Pilhas e baterias devem ser encaminhadas para pontos de coleta apropriados."
+},
+
+{
+    cat:"POTÊNCIA",
+    icon:"⚡ 📊",
+
+    q:"Watts (W)! Quanto MAIOR a potência de um aparelho, considerando o mesmo tempo de uso:",
+
+    opts:[
+        "Menor será o consumo elétrico.",
+        "Maior tende a ser o consumo de energia.",
+        "Mais rápida é a redução da conta.",
+        "Menos energia ele necessita."
+    ],
+
+    ans:1,
+
+    exp:"A potência indica a taxa de consumo de energia elétrica."
+},
+
+{
+    cat:"NATURAL",
+    icon:"☀️ 🪟",
+
+    q:"Luz Solar! Durante o dia em casa ou na escola, a atitude mais sustentável é:",
+
+    opts:[
+        "Fechar cortinas e acender todas as luzes.",
+        "Aproveitar a iluminação natural.",
+        "Usar lanternas a pilha.",
+        "Pintar os vidros de preto."
+    ],
+
+    ans:1,
+
+    exp:"A luz natural pode reduzir a necessidade de iluminação elétrica durante o dia."
+},
+
+{
+    cat:"CONSCIÊNCIA",
+    icon:"🏅 🌟",
+
+    q:"O Consumidor Consciente! O verdadeiro objetivo da eficiência energética é:",
+
+    opts:[
+        "Viver no escuro sem conforto algum.",
+        "Usar a energia necessária com sabedoria e evitar desperdícios.",
+        "Comprar apenas aparelhos velhos.",
+        "Usar eletricidade apenas nos finais de semana."
+    ],
+
+    ans:1,
+
+    exp:"Eficiência energética significa utilizar energia de maneira inteligente, mantendo conforto e qualidade de vida."
+}
+
+];
+
+
+/* ==========================================================
+   ESTADO
+========================================================== */
+
+let currentIndex = 0;
+
+let score = 0;
+
+let combo = 0;
+
+let timer = 20;
+
+let timerId = null;
+
+let shieldActive = false;
+
+let selectedAvatar = {
+
+    name:"Faisquinha",
+
+    icon:"⚡"
+
+};
+
+let studentData = {
+
+    name:"",
+
+    grade:""
+
+};
+
+let userAnswers = [];
+
+
+/* ==========================================================
+   AVATAR
+========================================================== */
+
+function selectAvatar(
+    card,
+    name,
+    icon
+) {
+
+    document
+        .querySelectorAll(".avatar-card")
+        .forEach(
+            c => c.classList.remove("selected")
+        );
+
+
+    card.classList.add("selected");
+
+
+    selectedAvatar = {
+
+        name:name,
+
+        icon:icon
+
+    };
+
+}
+
+
+/* ==========================================================
+   ÁUDIO
+========================================================== */
+
+function toggleBGM() {
+
+    const btn =
+        document.getElementById(
+            "btn-audio"
+        );
+
+
+    if (AudioFX.bgmPlaying) {
+
+        AudioFX.stopBGM();
+
+
+        btn.innerHTML =
+            '<i class="fa-solid fa-volume-xmark"></i>';
+
+    } else {
+
+        AudioFX.startBGM();
+
+
+        btn.innerHTML =
+            '<i class="fa-solid fa-volume-high"></i>';
+
+    }
+
+}
+
+
+/* ==========================================================
+   INICIAR QUIZ
+========================================================== */
+
+function startQuiz() {
+
+    const name =
+        document
+        .getElementById(
+            "student-name"
+        )
+        .value
+        .trim();
+
+
+    const grade =
+        document
+        .getElementById(
+            "student-grade"
+        )
+        .value;
+
+
+    if (!name || !grade) {
+
+        alert(
+            "Por favor, preencha seu nome e selecione a série!"
+        );
+
+        return;
+
+    }
+
+
+    studentData.name =
+        name;
+
+    studentData.grade =
+        grade;
+
+
+    document
+        .getElementById(
+            "screen-start"
+        )
+        .classList
+        .add("hidden");
+
+
+    document
+        .getElementById(
+            "screen-game"
+        )
+        .classList
+        .remove("hidden");
+
+
+    AudioFX.startBGM();
+
+
+    currentIndex = 0;
+
+    score = 0;
+
+    combo = 0;
+
+    userAnswers = [];
+
+
+    loadMission();
+
+}
+
+
+/* ==========================================================
+   CARREGAR MISSÃO
+========================================================== */
+
+function loadMission() {
+
+    clearInterval(timerId);
+
+
+    timer = 20;
+
+    shieldActive = false;
+
+
+    updateTimerDisplay();
+
+
+    const data =
+        database[currentIndex];
+
+
+    document
+        .getElementById(
+            "txt-score"
+        )
+        .innerText = score;
+
+
+    document
+        .getElementById(
+            "lbl-mission-num"
+        )
+        .innerText =
+            `MISSÃO ${currentIndex + 1} / ${database.length}`;
+
+
+    document
+        .getElementById(
+            "lbl-category"
+        )
+        .innerText =
+            data.cat;
+
+
+    document
+        .getElementById(
+            "lbl-icon"
+        )
+        .innerText =
+            data.icon;
+
+
+    document
+        .getElementById(
+            "lbl-question"
+        )
+        .innerText =
+            data.q;
+
+
+    const comboLbl =
+        document.getElementById(
+            "lbl-combo"
+        );
+
+
+    if (combo > 1) {
+
+        comboLbl.innerText =
+            `🔥 COMBO x${combo}`;
+
+        comboLbl.classList.remove(
+            "hidden"
+        );
+
+    } else {
+
+        comboLbl.classList.add(
+            "hidden"
+        );
+
+    }
+
+
+    const box =
+        document.getElementById(
+            "options-box"
+        );
+
+
+    box.innerHTML = "";
+
+
+    const letters =
+        ["A","B","C","D"];
+
+
+    data.opts.forEach(
+        (optText,index) => {
+
+            const btn =
+                document.createElement(
+                    "button"
+                );
+
+
+            btn.className =
+                "opt-btn";
+
+
+            btn.onclick =
+                () => checkAnswer(
+                    index,
+                    btn
+                );
+
+
+            btn.innerHTML = `
+
+                <div class="opt-letter">
+                    ${letters[index]}
+                </div>
+
+                <div>
+                    ${optText}
+                </div>
+
+            `;
+
+
+            box.appendChild(btn);
+
+        }
+    );
+
+
+    updatePowerButtons();
+
+
+    timerId =
+        setInterval(() => {
+
+            timer--;
+
+            updateTimerDisplay();
+
+
+            if (timer === 5) {
+
+                AudioFX.playTick();
+
+            }
+
+
+            if (timer <= 0) {
+
+                clearInterval(
+                    timerId
+                );
+
+                timeOut();
+
+            }
+
+        },1000);
+
+}
+
+
+/* ==========================================================
+   TIMER
+========================================================== */
+
+function updateTimerDisplay() {
+
+    const badge =
+        document.getElementById(
+            "txt-timer"
+        );
+
+
+    document
+        .getElementById(
+            "timer-num"
+        )
+        .innerText =
+            timer;
+
+
+    if (timer <= 5) {
+
+        badge.classList.add(
+            "warning"
+        );
+
+    } else {
+
+        badge.classList.remove(
+            "warning"
+        );
+
+    }
+
+}
+
+
+/* ==========================================================
+   RESPOSTA
+========================================================== */
+
+function checkAnswer(
+    selectedIndex,
+    clickedBtn
+) {
+
+    clearInterval(timerId);
+
+    disableOptions();
+
+
+    const correctIndex =
+        database[currentIndex].ans;
+
+
+    const isCorrect =
+        selectedIndex === correctIndex;
+
+
+    userAnswers.push({
+
+        qNum:
+            currentIndex + 1,
+
+        qText:
+            database[currentIndex].q,
+
+        userAns:
+            selectedIndex,
+
+        correctAns:
+            correctIndex,
+
+        exp:
+            database[currentIndex].exp,
+
+        isCorrect:
+            isCorrect
+
+    });
+
+
+    if (isCorrect) {
+
+        AudioFX.playSuccess();
+
+
+        clickedBtn.classList.add(
+            "correct"
+        );
+
+
+        combo++;
+
+
+        const comboMult =
+            combo > 1
+            ? combo
+            : 1;
+
+
+        score +=
+            (100 + (timer * 5))
+            * comboMult;
+
+
+        document
+            .getElementById(
+                "txt-score"
+            )
+            .innerText =
+                score;
+
+
+        if (
+            typeof confetti === "function"
+        ) {
+
+            confetti({
+
+                particleCount:35,
+
+                spread:60,
+
+                origin:{
+                    y:.7
+                }
+
+            });
+
+        }
+
+    } else {
+
+        if (shieldActive) {
+
+            AudioFX.playSuccess();
+
+            clickedBtn.classList.add(
+                "wrong"
+            );
+
+            alert(
+                "🛡️ ESCUDO ATIVADO! Erro anulado!"
+            );
+
+            // mantém o combo
+
+        } else {
+
+            combo = 0;
+
+            AudioFX.playError();
+
+            clickedBtn.classList.add(
+                "wrong"
+            );
+
+
+            document
+                .getElementById(
+                    "app-window"
+                )
+                .classList
+                .add("shake");
+
+
+            setTimeout(
+                () => {
+
+                    document
+                        .getElementById(
+                            "app-window"
+                        )
+                        .classList
+                        .remove("shake");
+
+                },
+                400
+            );
+
+        }
+
+
+        highlightCorrect(
+            correctIndex
+        );
+
+    }
+
+
+    setTimeout(
+        nextMission,
+        1600
+    );
+
+}
+
+
+/* ==========================================================
+   TEMPO ESGOTADO
+========================================================== */
+
+function timeOut() {
+
+    disableOptions();
+
+    AudioFX.playError();
+
+    combo = 0;
+
+
+    userAnswers.push({
+
+        qNum:
+            currentIndex + 1,
+
+        qText:
+            database[currentIndex].q,
+
+        userAns:
+            -1,
+
+        correctAns:
+            database[currentIndex].ans,
+
+        exp:
+            database[currentIndex].exp,
+
+        isCorrect:
+            false
+
+    });
+
+
+    document
+        .getElementById(
+            "app-window"
+        )
+        .classList
+        .add("shake");
+
+
+    setTimeout(
+        () => {
+
+            document
+                .getElementById(
+                    "app-window"
+                )
+                .classList
+                .remove("shake");
+
+        },
+        400
+    );
+
+
+    highlightCorrect(
+        database[currentIndex].ans
+    );
+
+
+    setTimeout(
+        nextMission,
+        1600
+    );
+
+}
+
+
+/* ==========================================================
+   DESTACAR RESPOSTA
+========================================================== */
+
+function highlightCorrect(index) {
+
+    const btns =
+        document.querySelectorAll(
+            ".opt-btn"
+        );
+
+
+    if (btns[index]) {
+
+        btns[index].classList.add(
+            "correct"
+        );
+
+    }
+
+}
+
+
+/* ==========================================================
+   DESABILITAR
+========================================================== */
+
+function disableOptions() {
+
+    document
+        .querySelectorAll(
+            ".opt-btn"
+        )
+        .forEach(
+            b => b.disabled = true
+        );
+
+}
+
+
+/* ==========================================================
+   PRÓXIMA
+========================================================== */
+
+function nextMission() {
+
+    currentIndex++;
+
+
+    if (
+        currentIndex <
+        database.length
+    ) {
+
+        loadMission();
+
+    } else {
+
+        showResults();
+
+    }
+
+}
+
+
+/* ==========================================================
+   PODERES
+========================================================== */
+
+function updatePowerButtons() {
+
+    document
+        .getElementById("pwr-5050")
+        .disabled =
+            score < 100;
+
+
+    document
+        .getElementById("pwr-shield")
+        .disabled =
+            score < 150;
+
+
+    document
+        .getElementById("pwr-time")
+        .disabled =
+            score < 80;
+
+
+    document
+        .getElementById("pwr-hint")
+        .disabled =
+            score < 200;
+
+}
+
+
+/* 50:50 */
+
+function usePower5050() {
+
+    if (score < 100)
+        return;
+
+
+    score -= 100;
+
+
+    document
+        .getElementById(
+            "txt-score"
+        )
+        .innerText =
+            score;
+
+
+    document
+        .getElementById(
+            "pwr-5050"
+        )
+        .disabled =
+            true;
+
+
+    const correct =
+        database[currentIndex].ans;
+
+
+    const btns =
+        document.querySelectorAll(
+            ".opt-btn"
+        );
+
+
+    let removed = 0;
+
+
+    btns.forEach(
+        (btn,index) => {
+
+            if (
+                index !== correct &&
+                removed < 2
+            ) {
+
+                btn.style.opacity =
+                    ".2";
+
+                btn.disabled =
+                    true;
+
+                removed++;
+
+            }
+
+        }
+    );
+
+}
+
+
+/* ESCUDO */
+
+function usePowerShield() {
+
+    if (score < 150)
+        return;
+
+
+    score -= 150;
+
+    shieldActive = true;
+
+
+    document
+        .getElementById(
+            "txt-score"
+        )
+        .innerText =
+            score;
+
+
+    document
+        .getElementById(
+            "pwr-shield"
+        )
+        .disabled =
+            true;
+
+
+    alert(
+        "🛡️ ESCUDO ATIVADO!"
+    );
+
+}
+
+
+/* +10 SEGUNDOS */
+
+function usePowerTime() {
+
+    if (score < 80)
+        return;
+
+
+    score -= 80;
+
+    timer += 10;
+
+
+    document
+        .getElementById(
+            "txt-score"
+        )
+        .innerText =
+            score;
+
+
+    updateTimerDisplay();
+
+
+    document
+        .getElementById(
+            "pwr-time"
+        )
+        .disabled =
+            true;
+
+}
+
+
+/* DICA */
+
+function usePowerHint() {
+    if (score < 200) return;
+
+    score -= 200;
+
+    const scoreEl = document.getElementById("txt-score");
+    const powerBtn = document.getElementById("pwr-hint");
+    const hintBox = document.getElementById("hint-message");
+    const hintText = document.getElementById("hint-text");
+
+    if (scoreEl) scoreEl.innerText = score;
+    if (powerBtn) powerBtn.disabled = true;
+
+    const correctLetter =
+        ["A","B","C","D"][database[currentIndex].ans];
+
+    // Cancela qualquer dica anterior.
+    if (window.__ONEE_HINT_TIMER) {
+        clearTimeout(window.__ONEE_HINT_TIMER);
+        window.__ONEE_HINT_TIMER = null;
+    }
+
+    // Sempre começa invisível para evitar estado preso.
+    if (hintBox) {
+        hintBox.classList.remove("show");
+        hintBox.style.display = "block";
+    }
+
+    if (hintText) {
+        hintText.innerHTML =
+            `A alternativa correta é <strong style="color:var(--neon-green);font-family:'Orbitron';font-size:1.25rem;">${correctLetter}</strong>`;
+    }
+
+    // Mostra a dica.
+    requestAnimationFrame(() => {
+        if (hintBox) hintBox.classList.add("show");
+    });
+
+    try { burstFX(window.innerWidth / 2, window.innerHeight / 2, 22); } catch(e) {}
+    try { AudioFX.playPower(); } catch(e) {}
+    try { showToast("💡 Dica revelada! -200 pontos"); } catch(e) {}
+    try { pulseScore(); } catch(e) {}
+
+    // REGRA DEFINITIVA: 3 segundos e desaparece.
+    window.__ONEE_HINT_TIMER = setTimeout(() => {
+        if (hintBox) {
+            hintBox.classList.remove("show");
+            hintBox.style.display = "none";
+        }
+        window.__ONEE_HINT_TIMER = null;
+    }, 3000);
+}
+
+
+/* ==========================================================
+   RESULTADO FINAL
+========================================================== */
+
+async function showResults() {
+
+    AudioFX.stopBGM();
+
+
+    const acertos =
+        userAnswers.filter(
+            a => a.isCorrect
+        ).length;
+
+
+    const erros =
+        userAnswers.length -
+        acertos;
+
+
+    const aproveitamento =
+        database.length > 0
+        ? (acertos / database.length) * 100
+        : 0;
+
+
+    /* MOSTRA TELA */
+
+    document
+        .getElementById(
+            "screen-game"
+        )
+        .classList
+        .add("hidden");
+
+
+    document
+        .getElementById(
+            "screen-result"
+        )
+        .classList
+        .remove("hidden");
+
+
+    /* ALUNO */
+
+    document
+        .getElementById(
+            "res-user"
+        )
+        .innerText =
+            `${selectedAvatar.icon} ${studentData.name} (${studentData.grade})`;
+
+
+    /* PONTUAÇÃO */
+
+    document
+        .getElementById(
+            "res-score"
+        )
+        .innerText =
+            score;
+
+
+    /* ACERTOS */
+
+    document
+        .getElementById(
+            "res-acertos"
+        )
+        .innerText =
+            acertos;
+
+
+    /* ERROS */
+
+    document
+        .getElementById(
+            "res-erros"
+        )
+        .innerText =
+            erros;
+
+
+    /* APROVEITAMENTO */
+
+    document
+        .getElementById(
+            "res-aproveitamento"
+        )
+        .innerText =
+            aproveitamento.toFixed(1)
+            + "%";
+
+
+    /* CONFETES */
+
+    if (
+        typeof confetti === "function"
+    ) {
+
+        confetti({
+
+            particleCount:150,
+
+            spread:90,
+
+            origin:{
+                y:.5
+            }
+
+        });
+
+    }
+
+
+    /* SALVA NA PLANILHA */
+
+    await salvarResultadoGoogleSheets();
+
+
+    /* RANKING LOCAL */
+
+    saveLeaderboard(
+        studentData.name,
+        score,
+        selectedAvatar.icon
+    );
+
+
+    renderLeaderboard();
+
+
+    /* GABARITO */
+
+    renderReview();
+
+}
+
+
+/* ==========================================================
+   RANKING LOCAL
+========================================================== */
+
+function saveLeaderboard(
+    name,
+    score,
+    icon
+) {
+
+    let board =
+        JSON.parse(
+            localStorage.getItem(
+                "onee_max_board"
+            ) || "[]"
+        );
+
+
+    board.push({
+
+        name:name,
+
+        score:score,
+
+        icon:icon
+
+    });
+
+
+    board.sort(
+        (a,b) =>
+            b.score - a.score
+    );
+
+
+    board =
+        board.slice(0,5);
+
+
+    localStorage.setItem(
+        "onee_max_board",
+        JSON.stringify(board)
+    );
+
+}
+
+
+/* ==========================================================
+   MOSTRAR RANKING
+========================================================== */
+
+function renderLeaderboard() {
+
+    const list =
+        document.getElementById(
+            "leaderboard-list"
+        );
+
+
+    let board =
+        JSON.parse(
+            localStorage.getItem(
+                "onee_max_board"
+            ) || "[]"
+        );
+
+
+    list.innerHTML = "";
+
+
+    if (
+        board.length === 0
+    ) {
+
+        list.innerHTML =
+            `<div style="color:#aaa;font-size:.8rem;">
+                Nenhum registro ainda.
+            </div>`;
+
+        return;
+
+    }
+
+
+    board.forEach(
+        (item,index) => {
+
+            list.innerHTML += `
+
+                <div class="leaderboard-item">
+
+                    <span>
+                        #${index + 1}
+                        ${item.icon}
+                        ${item.name}
+                    </span>
+
+                    <span style="
+                        color:var(--neon-yellow);
+                        font-family:'Orbitron';
+                    ">
+                        ${item.score} pts
+                    </span>
+
+                </div>
+
+            `;
+
+        }
+    );
+
+}
+
+
+/* ==========================================================
+   GABARITO
+========================================================== */
+
+function renderReview() {
+
+    const list =
+        document.getElementById(
+            "review-list"
+        );
+
+
+    list.innerHTML = "";
+
+
+    userAnswers.forEach(
+        ans => {
+
+            const statusColor =
+                ans.isCorrect
+                ? "var(--neon-green)"
+                : "var(--neon-red)";
+
+
+            const statusText =
+                ans.isCorrect
+                ? "ACERTOU"
+                : "ERROU / TEMPO";
+
+
+            list.innerHTML += `
+
+                <div class="review-item">
+
+                    <strong
+                        style="color:${statusColor};"
+                    >
+
+                        [${statusText}]
+                        Missão ${ans.qNum}
+
+                    </strong>
+
+                    <br>
+
+                    <span style="color:#aaa;">
+
+                        💡 ${ans.exp}
+
+                    </span>
+
+                </div>
+
+            `;
+
+        }
+    );
+
+}
+
+
+/* ==========================================================
+   CANVAS DE PARTÍCULAS
+========================================================== */
+
+const canvas =
+    document.getElementById(
+        "bg-canvas"
+    );
+
+
+const ctx =
+    canvas.getContext("2d");
+
+
+let particles = [];
+
+
+function resizeCanvas() {
+
+    canvas.width =
+        window.innerWidth;
+
+    canvas.height =
+        window.innerHeight;
+
+}
+
+
+window.addEventListener(
+    "resize",
+    resizeCanvas
+);
+
+
+resizeCanvas();
+
+
+for (
+    let i = 0;
+    i < 50;
+    i++
+) {
+
+    particles.push({
+
+        x:
+            Math.random()
+            * canvas.width,
+
+        y:
+            Math.random()
+            * canvas.height,
+
+        radius:
+            Math.random()
+            * 2 + 1,
+
+        color:
+            Math.random() > .5
+            ? "#00f0ff"
+            : "#ff0055",
+
+        speedY:
+            Math.random()
+            * -1 - .5
+
+    });
+
+}
+
+
+function animateCanvas() {
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+
+    particles.forEach(
+        p => {
+
+            ctx.beginPath();
+
+
+            ctx.arc(
+                p.x,
+                p.y,
+                p.radius,
+                0,
+                Math.PI * 2
+            );
+
+
+            ctx.fillStyle =
+                p.color;
+
+
+            ctx.shadowBlur =
+                8;
+
+
+            ctx.shadowColor =
+                p.color;
+
+
+            ctx.fill();
+
+
+            p.y +=
+                p.speedY;
+
+
+            if (
+                p.y < 0
+            ) {
+
+                p.y =
+                    canvas.height;
+
+                p.x =
+                    Math.random()
+                    * canvas.width;
+
+            }
+
+        }
+    );
+
+
+    requestAnimationFrame(
+        animateCanvas
+    );
+
+}
+
+
+animateCanvas();
+
+</script>
+
+</body>
+</html>
